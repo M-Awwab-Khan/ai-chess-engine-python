@@ -22,6 +22,16 @@ class GameState:
             ["--", "--", "--", "--", "--", "--", "--", "--"],
             ["wP", "wP", "wP", "wP", "wP", "wP", "wP", "wP"],
             ["wR", "wN", "wB", "wQ", "wK", "wB", "wN", "wR"]]
+
+        self.get_moves_functions: Dict[str, function] = {
+            'P': self.get_pawn_moves,
+            'R': self.get_rook_moves,
+            'N': self.get_knight_moves,
+            'K': self.get_king_moves,
+            'Q': self.get_queen_moves,
+            'B': self.get_bishop_moves
+        }
+
         self.whiteToMove: bool = True
         self.move_log: List[Move] = []
 
@@ -47,8 +57,7 @@ class GameState:
             for c in range(8):
                 player, piece = self.board[r][c]
                 if (player == 'w' and self.whiteToMove) or (player == 'b' and not self.whiteToMove):
-                    if piece == 'P':
-                        self.get_pawn_moves(r, c, moves)
+                    self.get_moves_functions[piece](r, c, moves)
 
         return moves
 
@@ -81,7 +90,30 @@ class GameState:
                 if self.board[r+1][c+1][0] == 'w':
                     moves.append(Move((r, c), (r+1, c+1), self.board))
 
+    def get_knight_moves(self, r, c, moves) -> None:
+        ...
 
+    def get_bishop_moves(self, r, c, moves) -> None:
+        ...
+
+    def get_rook_moves(self, r, c, moves) -> None:
+        opponent = 'b'
+        if not self.whiteToMove: opponent = 'w'
+        directions = [(0, -1), (0, 1), (1, 0), (-1, 0)]
+        for direction in directions:
+            dr = r + direction[0]
+            dc = c + direction[1]
+            while ((0 <= dr <= 7) and (0 <= dc <= 7)) and ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)):
+                moves.append(Move((r, c), (dr, dc), self.board))
+                dr = dr + direction[0]
+                dc = dc + direction[1]
+
+
+    def get_king_moves(self, r, c, moves) -> None:
+        ...
+
+    def get_queen_moves(self, r, c, moves) -> None:
+        ...
 
 
 class Move:
