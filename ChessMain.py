@@ -83,7 +83,7 @@ def main() -> None:
                 location: Tuple[int, int] = p.mouse.get_pos()
                 col, row = location[0] // SQUARE_SIZE, location[1] // SQUARE_SIZE
 
-                if square_selected == (col, row):
+                if square_selected == (row, col):
                     square_selected = tuple()
                     player_clicks = []
 

@@ -62,6 +62,7 @@ class GameState:
         return moves
 
     def get_pawn_moves(self, r, c, moves) -> None:
+        # bug: rows beyond the board
         if self.whiteToMove:
             if self.board[r-1][c] == '--':
                 moves.append(Move((r, c), (r-1, c), self.board))
@@ -105,6 +106,7 @@ class GameState:
             dc = c + direction[1]
             while ((0 <= dr <= 7) and (0 <= dc <= 7)) and ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)):
                 moves.append(Move((r, c), (dr, dc), self.board))
+                if self.board[dr][dc][0] == opponent: break
                 dr = dr + direction[0]
                 dc = dc + direction[1]
 
