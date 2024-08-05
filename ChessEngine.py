@@ -42,7 +42,7 @@ class GameState:
         return self.get_all_possible_moves()
 
     def get_all_possible_moves(self) -> List:
-        moves = [Move((6, 4), (4, 4), self.board)]
+        moves = []
         for r in range(8):
             for c in range(8):
                 player, piece = self.board[r][c]
@@ -52,8 +52,19 @@ class GameState:
 
         return moves
 
-    def get_pawn_moves(self, r, c, moves):
-        pass
+    def get_pawn_moves(self, r, c, moves) -> None:
+        if self.whiteToMove:
+            if self.board[r-1][c] == '--':
+                moves.append(Move((r, c), (r-1, c), self.board))
+                if r == 6 and self.board[r-2][c] == '--':
+                    moves.append(Move((r, c), (r-2, c), self.board))
+
+        else:
+            if self.board[r+1][c] == '--':
+                moves.append(Move((r, c), (r+1, c), self.board))
+                if r == 1 and self.board[r+2][c] == '--':
+                    moves.append(Move((r, c), (r+2, c), self.board))
+
 
 
 
