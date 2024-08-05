@@ -66,6 +66,8 @@ def main() -> None:
     clock = p.time.Clock()
     screen.fill(p.Color("white"))
     game_state = ChessEngine.GameState()
+    valid_moves = game_state.get_valid_moves()
+    move_made = False
     loadImages()  # do this only once before while loop
     square_selected: Tuple[int, int] = tuple()
     player_clicks: List[Tuple[int, int]] = []
@@ -90,10 +92,20 @@ def main() -> None:
                     player_clicks.append(square_selected)
                 if len(player_clicks) == 2:
                     move: ChessEngine.Move = ChessEngine.Move(player_clicks[0], player_clicks[1], game_state.board)
-                    game_state.make_move(move)
                     print(move.get_chess_notation())
+                    if move in valid_moves:
+                        move_made = True
+                        game_state.make_move(move)
                     square_selected = tuple()
                     player_clicks = []
+            elif e.type == p.KEYDOWN:
+                if e.key == p.K_z:
+                    game_state.undo_move()
+                    move_made = True
+
+        if move_made:
+            valid_moves = game_state.get_valid_moves()
+            move_made = False
 
 
         drawGameState(screen, game_state)

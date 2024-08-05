@@ -25,11 +25,35 @@ class GameState:
         self.whiteToMove: bool = True
         self.move_log: List[Move] = []
 
-    def make_move(self, move: "Move"):
+    def make_move(self, move: "Move") -> None:
         self.board[move.start_row][move.start_col] = '--'
         self.board[move.end_row][move.end_col] = move.piece_moved
         self.move_log.append(move)
         self.whiteToMove = not self.whiteToMove
+
+    def undo_move(self) -> None:
+        if len(self.move_log):
+            move = self.move_log.pop()
+            self.board[move.start_row][move.start_col] = move.piece_moved
+            self.board[move.end_row][move.end_col] = move.piece_captured
+            self.whiteToMove = not self.whiteToMove
+
+    def get_valid_moves(self) -> List:
+        return self.get_all_possible_moves()
+
+    def get_all_possible_moves(self) -> List:
+        moves = [Move((6, 4), (4, 4), self.board)]
+        for r in range(8):
+            for c in range(8):
+                player, piece = self.board[r][c]
+                if (player == 'w' and self.whiteToMove) or (player == 'b' and not self.whiteToMove):
+                    if piece == 'P':
+                        self.get_pawn_moves(r, c, moves)
+
+        return moves
+
+    def get_pawn_moves(self, r, c, moves):
+        pass
 
 
 
@@ -51,6 +75,11 @@ class Move:
         self.end_col = end_square[1]
         self.piece_moved = board[self.start_row][self.start_col]
         self.piece_captured = board[self.end_row][self.end_col]
+        self.id = f'{self.start_row}{self.start_col}{self.end_row}{self.end_col}'
+
+    def __eq__(self, other: "Move") -> bool:
+        if isinstance(other, Move):
+            return self.id == other.id
 
     def get_chess_notation(self) -> str:
         return self.get_rank_file(self.start_row, self.start_col) + \
