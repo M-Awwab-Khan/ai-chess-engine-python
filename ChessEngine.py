@@ -92,15 +92,33 @@ class GameState:
                     moves.append(Move((r, c), (r+1, c+1), self.board))
 
     def get_knight_moves(self, r, c, moves) -> None:
-        ...
+        opponent = 'b'
+        if not self.whiteToMove: opponent = 'w'
+        directions = ((2, 1), (2, -1), (1, -2), (-1, -2), (-2, 1), (-2, -1), (1, 2), (-1, 2))
+        for direction in directions:
+            dr = r + direction[0]
+            dc = c + direction[1]
+            if (0 <= dr <= 7) and (0 <= dc <= 7) and ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)):
+                moves.append(Move((r, c), (dr, dc), self.board))
+
 
     def get_bishop_moves(self, r, c, moves) -> None:
-        ...
+        opponent = 'b'
+        if not self.whiteToMove: opponent = 'w'
+        directions = ((1, 1), (1, -1), (-1, -1), (-1, 1))
+        for direction in directions:
+            dr = r + direction[0]
+            dc = c + direction[1]
+            while ((0 <= dr <= 7) and (0 <= dc <= 7)) and((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)):
+                moves.append(Move((r, c), (dr, dc), self.board))
+                if self.board[dr][dc][0] == opponent: break
+                dr = dr + direction[0]
+                dc = dc + direction[1]
 
     def get_rook_moves(self, r, c, moves) -> None:
         opponent = 'b'
         if not self.whiteToMove: opponent = 'w'
-        directions = [(0, -1), (0, 1), (1, 0), (-1, 0)]
+        directions = ((0, -1), (0, 1), (1, 0), (-1, 0))
         for direction in directions:
             dr = r + direction[0]
             dc = c + direction[1]
@@ -112,10 +130,19 @@ class GameState:
 
 
     def get_king_moves(self, r, c, moves) -> None:
-        ...
+        opponent = 'b'
+        if not self.whiteToMove: opponent = 'w'
+        directions = ((-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1))
+        for direction in directions:
+            dr = r + direction[0]
+            dc = c + direction[1]
+            if (0 <= dr <= 7) and (0 <= dc <= 7) and ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)):
+                moves.append(Move((r, c), (dr, dc), self.board))
+
 
     def get_queen_moves(self, r, c, moves) -> None:
-        ...
+        self.get_rook_moves(r, c, moves)
+        self.get_bishop_moves(r, c, moves)
 
 
 class Move:
