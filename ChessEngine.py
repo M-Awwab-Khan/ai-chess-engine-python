@@ -34,12 +34,21 @@ class GameState:
 
         self.whiteToMove: bool = True
         self.move_log: List[Move] = []
+        self.white_king_position = (7, 4)
+        self.black_king_position = (0, 4)
+        self.checkmate = False
+        self.stalemate = False
 
     def make_move(self, move: "Move") -> None:
         self.board[move.start_row][move.start_col] = '--'
         self.board[move.end_row][move.end_col] = move.piece_moved
         self.move_log.append(move)
         self.whiteToMove = not self.whiteToMove
+
+        if move.piece_moved == 'wK':
+            self.white_king_position = (move.end_row, move.end_col)
+        elif move.piece_moved == 'bK':
+            self.black_king_position = (move.end_row, move.end_row)
 
     def undo_move(self) -> None:
         if len(self.move_log):
@@ -48,8 +57,57 @@ class GameState:
             self.board[move.end_row][move.end_col] = move.piece_captured
             self.whiteToMove = not self.whiteToMove
 
+            if move.piece_moved == 'wK':
+                self.white_king_position = (move.start_row, move.start_col)
+            elif move.piece_moved == 'bK':
+                self.black_king_position = (move.start_row, move.start_col)
+
     def get_valid_moves(self) -> List:
-        return self.get_all_possible_moves()
+        # valid moves of whtie
+        valid_moves = self.get_all_possible_moves()
+
+        for i in range(len(valid_moves)-1, -1, -1):
+
+            self.make_move(valid_moves[i]) # IMAGINE white made a move now its opponent's turn
+            self.whiteToMove = not self.whiteToMove
+            # now check if white's king is in check
+            if self.in_check(): # if white's king is in check remove that white's move from valid moves
+                valid_moves.remove(valid_moves[i])
+
+            # undo the move white has just made
+            self.undo_move()
+            self.whiteToMove = not self.whiteToMove
+
+        if len(valid_moves) == 0:
+            if self.in_check(): self.checkmate = True
+            else: self.stalemate = True
+
+        else:
+            self.checkmate = self.stalemate = False
+
+        return valid_moves
+
+
+
+    def in_check(self):
+        if self.whiteToMove:
+            return self.square_under_attack(self.white_king_position[0], self.white_king_position[1])
+        else:
+            return self.square_under_attack(self.black_king_position[0], self.black_king_position[1])
+
+
+    def square_under_attack(self, r, c):
+        self.whiteToMove = not self.whiteToMove
+        opponent_moves = self.get_all_possible_moves() # generate all possible moves of black
+        self.whiteToMove = not self.whiteToMove
+
+        for move in opponent_moves:
+            if move.end_row == r and move.end_col == c:
+                return True
+        return False
+
+
+
 
     def get_all_possible_moves(self) -> List:
         moves = []
