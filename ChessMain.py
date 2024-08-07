@@ -96,8 +96,10 @@ def main() -> None:
                     if move in valid_moves:
                         move_made = True
                         game_state.make_move(move)
-                    square_selected = tuple()
-                    player_clicks = []
+                        square_selected = tuple()
+                        player_clicks = []
+                    else:
+                        player_clicks = [square_selected]
             elif e.type == p.KEYDOWN:
                 if e.key == p.K_z:
                     game_state.undo_move()
