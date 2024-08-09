@@ -100,7 +100,8 @@ class GameState:
                                 break
                         else:
                             break
-
+                print("Valid squares:", valid_squares)
+                print("All possible moves:", [(move.piece_moved, move.start_row, move.start_col, move.end_row, move.end_col) for move in self.get_all_possible_moves()])
                 valid_moves = [move for move in self.get_all_possible_moves() if move.piece_moved[1] == 'K' or (move.end_row, move.end_col) in valid_squares]
 
 
@@ -131,7 +132,7 @@ class GameState:
                 return True
             if piece == 'Q':
                 return True
-            if piece == 'P' and ((king_location[0] - piece_location[0] == 1 and self.whiteToMove) or (king_location[0] - piece_location[0] == -1 and not self.whiteToMove)) and abs(king_location[1] - piece_location[1] == 1):
+            if piece == 'P' and ((king_location[0] - piece_location[0] == 1 and self.whiteToMove) or (king_location[0] - piece_location[0] == -1 and not self.whiteToMove)) and abs(king_location[1] - piece_location[1]) == 1:
                 return True
             if piece == 'K' and (abs(king_location[0] - piece_location[0]) == 1 and abs(king_location[1] - piece_location[1]) == 1):
                 return True
@@ -166,6 +167,7 @@ class GameState:
                 elif piece[0] == enemy:
                     print("calling king attack")
                     if can_attack_king(piece[1], (dr, dc), (king_row, king_col), direction):
+                        print("can attack returned True", piece[1])
                         if possible_pin == ():
                             in_check = True
                             checks.append((dr, dc, direction[0], direction[1]))
