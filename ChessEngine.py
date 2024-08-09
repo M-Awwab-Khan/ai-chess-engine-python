@@ -57,6 +57,9 @@ class GameState:
         elif move.piece_moved == 'bK':
             self.black_king_position = (move.end_row, move.end_row)
 
+        if move.is_pawn_promotion:
+            self.board[move.end_row][move.end_col] = move.piece_moved[0] + 'Q'
+
     def undo_move(self) -> None:
         if len(self.move_log):
             move = self.move_log.pop()
@@ -386,6 +389,8 @@ class Move:
         self.piece_moved = board[self.start_row][self.start_col]
         self.piece_captured = board[self.end_row][self.end_col]
         self.id = f'{self.start_row}{self.start_col}{self.end_row}{self.end_col}'
+        self.is_pawn_promotion = (self.piece_moved == "wP" and self.end_row == 0) or (
+                self.piece_moved == "bP" and self.end_row == 7)
 
     def __eq__(self, other: "Move") -> bool:
         if isinstance(other, Move):

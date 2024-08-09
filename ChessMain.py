@@ -93,12 +93,13 @@ def main() -> None:
                 if len(player_clicks) == 2:
                     move: ChessEngine.Move = ChessEngine.Move(player_clicks[0], player_clicks[1], game_state.board)
                     print(move.get_chess_notation())
-                    if move in valid_moves:
-                        move_made = True
-                        game_state.make_move(move)
-                        square_selected = tuple()
-                        player_clicks = []
-                    else:
+                    for i in range(len(valid_moves)):
+                        if move == valid_moves[i]:
+                            game_state.make_move(valid_moves[i])
+                            move_made = True
+                            square_selected = tuple()
+                            player_clicks = []
+                    if not move_made:
                         player_clicks = [square_selected]
             elif e.type == p.KEYDOWN:
                 if e.key == p.K_z:
