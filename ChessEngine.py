@@ -38,6 +38,13 @@ class GameState:
         self.black_king_position = (0, 4)
         self.checkmate = False
         self.stalemate = False
+        self.in_check = False
+        self.pins = []
+        self.checks = []
+
+
+    def in_board(self, r, c):
+        return ((0 <= r <= 7) and (0 <= c <= 7))
 
     def make_move(self, move: "Move") -> None:
         self.board[move.start_row][move.start_col] = '--'
@@ -64,22 +71,44 @@ class GameState:
 
     def get_valid_moves(self) -> List:
         # valid moves of whtie
-        valid_moves = self.get_all_possible_moves()
+        self.in_check, self.pins, self.checks = self.get_pins_and_checks()
 
-        for i in range(len(valid_moves)-1, -1, -1):
+        if self.whiteToMove:
+            king_row, king_col = self.white_king_position
+        else:
+            king_row, king_col = self.black_king_position
 
-            self.make_move(valid_moves[i]) # IMAGINE white made a move now its opponent's turn
-            self.whiteToMove = not self.whiteToMove
-            # now check if white's king is in check
-            if self.in_check(): # if white's king is in check remove that white's move from valid moves
-                valid_moves.remove(valid_moves[i])
+        if self.in_check:
+            if len(self.checks) == 1:
+                check = self.checks[0]  # check information
+                check_row = check[0]
+                check_col = check[1]
+                piece_checking = self.board[check_row][check_col]
+                # Squares pieces can move to, to block the check or capture the attacking piece
+                valid_squares: List[Tuple[int, int]] = [(check_row, check_col)]
 
-            # undo the move white has just made
-            self.undo_move()
-            self.whiteToMove = not self.whiteToMove
+                # If the attacking piece is not a knight, add squares between the king and the attacker to valid_squares
+                if piece_checking[1] != "N":
+                    for i in range(1, 8):
+                        valid_square = (king_row + i * check[2], king_col + i * check[3])
+                        if self.in_board(*valid_square):
+                            valid_squares.append(valid_square)
+                            if valid_square == (check_row, check_col):
+                                break
+                        else:
+                            break
+
+                valid_moves = [move for move in self.get_all_possible_moves() if move.piece_moved[1] == 'K' or (move.end_row, move.end_col) in valid_squares]
+
+
+            else:
+                self.get_king_moves(king_row, king_col, valid_moves)
+
+        else:
+            valid_moves = self.get_all_possible_moves()
 
         if len(valid_moves) == 0:
-            if self.in_check(): self.checkmate = True
+            if self.in_check: self.checkmate = True
             else: self.stalemate = True
 
         else:
@@ -88,15 +117,88 @@ class GameState:
         return valid_moves
 
 
+    def get_pins_and_checks(self) -> Tuple[bool, List, List]:
+        print("get pins called")
 
-    def in_check(self):
+        def can_attack_king(piece: str, piece_location: Tuple[int, int], king_location: Tuple[int, int], direction: Tuple[int, int]) -> bool:
+            # Determine if a piece can attack the king from a specific direction
+            if piece == 'R' and direction in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                return True
+            if piece == 'B' and direction in [(1, 1), (-1, -1), (1, -1), (-1, 1)]:
+                return True
+            if piece == 'Q':
+                return True
+            if piece == 'P' and ((king_location[0] - piece_location[0] == 1 and self.whiteToMove) or (king_location[0] - piece_location[0] == -1 and not self.whiteToMove)) and abs(king_location[1] - piece_location[1] == 1):
+                return True
+            if piece == 'K' and (abs(king_location[0] - piece_location[0]) == 1 and abs(king_location[1] - piece_location[1]) == 1):
+                return True
+            return False
+
+
+
+        pins, checks, in_check = [], [], False
+        if self.whiteToMove:
+            enemy, ally = 'b', 'w'
+            king_row, king_col = self.white_king_position
+        else:
+            enemy, ally = 'w', 'b'
+            king_row, king_col = self.black_king_position
+
+        directions = ((-1, 0), (0, -1), (1, 0), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1))
+
+        for direction in directions:
+            possible_pin = ()
+            dr = king_row + direction[0]
+            dc = king_col + direction[1]
+
+            while self.in_board(dr, dc):
+                piece = self.board[dr][dc]
+                if piece[0] == ally and piece[1] != 'K':
+                    print("possible pin number 1")
+                    if possible_pin == ():
+                        possible_pin = (dr, dc, direction[0], direction[1])
+                    else:
+                        break
+
+                elif piece[0] == enemy:
+                    print("calling king attack")
+                    if can_attack_king(piece[1], (dr, dc), (king_row, king_col), direction):
+                        if possible_pin == ():
+                            in_check = True
+                            checks.append((dr, dc, direction[0], direction[1]))
+                            break
+                        else:
+                            pins.append(possible_pin)
+                            break
+                    else:
+                        break
+
+                print("incrementing in the same direction")
+                dr = dr + direction[0]
+                dc = dc + direction[1]
+
+        knight_moves = ((-2, -1), (-2, 1), (-1, 2), (1, 2), (2, -1), (2, 1), (-1, -2), (1, -2))
+        for move in knight_moves:
+            dr = king_row + move[0]
+            dc = king_col + move[1]
+            if self.in_board(dr, dc):
+                piece = self.board[dr][dc]
+                if piece[0] == enemy and piece[1] == "N":  # enemy knight attacking a king
+                    in_check = True
+                    checks.append((dr, dc, move[0], move[1]))
+
+
+        return in_check, pins, checks
+
+
+    def king_in_check(self) -> bool:
         if self.whiteToMove:
             return self.square_under_attack(self.white_king_position[0], self.white_king_position[1])
         else:
             return self.square_under_attack(self.black_king_position[0], self.black_king_position[1])
 
 
-    def square_under_attack(self, r, c):
+    def square_under_attack(self, r, c) -> bool:
         self.whiteToMove = not self.whiteToMove
         opponent_moves = self.get_all_possible_moves() # generate all possible moves of black
         self.whiteToMove = not self.whiteToMove
@@ -119,68 +221,109 @@ class GameState:
 
         return moves
 
+
     def get_pawn_moves(self, r, c, moves) -> None:
+
+        piece_pinned = False
+        pin_direction = ()
+        for i in range(len(self.pins) - 1, -1, -1):
+            if self.pins[i][0] == r and self.pins[i][1] == c:
+                piece_pinned = True
+                pin_direction = (self.pins[i][2], self.pins[i][3])
+                self.pins.remove(self.pins[i])
+                break
         # bug: rows beyond the board
         if self.whiteToMove:
-            if self.board[r-1][c] == '--':
+            if self.board[r-1][c] == '--' and ((not piece_pinned) or pin_direction == (-1, 0)):
                 moves.append(Move((r, c), (r-1, c), self.board))
                 if r == 6 and self.board[r-2][c] == '--':
                     moves.append(Move((r, c), (r-2, c), self.board))
 
-            if c-1 >= 0:
+            if c-1 >= 0 and ((not piece_pinned) or pin_direction == (-1, -1)):
                 if self.board[r-1][c-1][0] == 'b':
                     moves.append(Move((r, c), (r-1, c-1), self.board))
 
-            if c+1 <= 7:
+            if c+1 <= 7 and ((not piece_pinned) or pin_direction == (-1, 1)):
                 if self.board[r-1][c+1][0] == 'b':
                     moves.append(Move((r, c), (r-1, c+1), self.board))
 
         else:
-            if self.board[r+1][c] == '--':
+            if self.board[r+1][c] == '--' and ((not piece_pinned) or pin_direction == (1, 0)):
                 moves.append(Move((r, c), (r+1, c), self.board))
                 if r == 1 and self.board[r+2][c] == '--':
                     moves.append(Move((r, c), (r+2, c), self.board))
 
-            if c-1 >= 0:
+            if c-1 >= 0 and ((not piece_pinned) or pin_direction == (1, -1)):
                 if self.board[r+1][c-1][0] == 'w':
                     moves.append(Move((r, c), (r+1, c-1), self.board))
 
-            if c+1 <= 7:
+            if c+1 <= 7 and ((not piece_pinned) or pin_direction == (1, 1)):
                 if self.board[r+1][c+1][0] == 'w':
                     moves.append(Move((r, c), (r+1, c+1), self.board))
 
     def get_knight_moves(self, r, c, moves) -> None:
+
+        piece_pinned = False
+        for i in range(len(self.pins) - 1, -1, -1):
+            if self.pins[i][0] == r and self.pins[i][1] == c:
+                piece_pinned = True
+                self.pins.remove(self.pins[i])
+                break
+
         opponent = 'b'
         if not self.whiteToMove: opponent = 'w'
         directions = ((2, 1), (2, -1), (1, -2), (-1, -2), (-2, 1), (-2, -1), (1, 2), (-1, 2))
         for direction in directions:
             dr = r + direction[0]
             dc = c + direction[1]
-            if (0 <= dr <= 7) and (0 <= dc <= 7) and ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)):
+            if self.in_board(dr, dc) and ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)) and not piece_pinned:
                 moves.append(Move((r, c), (dr, dc), self.board))
 
 
     def get_bishop_moves(self, r, c, moves) -> None:
+
+        piece_pinned = False
+        pin_direction = ()
+        for i in range(len(self.pins) - 1, -1, -1):
+            if self.pins[i][0] == r and self.pins[i][1] == c:
+                piece_pinned = True
+                pin_direction = (self.pins[i][2], self.pins[i][3])
+                self.pins.remove(self.pins[i])
+                break
+
         opponent = 'b'
         if not self.whiteToMove: opponent = 'w'
         directions = ((1, 1), (1, -1), (-1, -1), (-1, 1))
         for direction in directions:
             dr = r + direction[0]
             dc = c + direction[1]
-            while ((0 <= dr <= 7) and (0 <= dc <= 7)) and((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)):
+            while self.in_board(dr, dc) and ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)) and ((not piece_pinned) or ((pin_direction == direction) or (pin_direction == (-direction[0], -direction[1])))):
+                print("getting bishop moves")
                 moves.append(Move((r, c), (dr, dc), self.board))
                 if self.board[dr][dc][0] == opponent: break
                 dr = dr + direction[0]
                 dc = dc + direction[1]
 
     def get_rook_moves(self, r, c, moves) -> None:
+
+        piece_pinned = False
+        pin_direction = ()
+        for i in range(len(self.pins) - 1, -1, -1):
+            if self.pins[i][0] == r and self.pins[i][1] == c:
+                piece_pinned = True
+                pin_direction = (self.pins[i][2], self.pins[i][3])
+                if self.board[r][c][1] != "Q":  # can't remove queen from pin on rook moves, only remove it on bishop moves
+                    self.pins.remove(self.pins[i])
+                break
+
         opponent = 'b'
         if not self.whiteToMove: opponent = 'w'
         directions = ((0, -1), (0, 1), (1, 0), (-1, 0))
         for direction in directions:
             dr = r + direction[0]
             dc = c + direction[1]
-            while ((0 <= dr <= 7) and (0 <= dc <= 7)) and ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)):
+            while self.in_board(dr, dc) and ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)) and ((not piece_pinned) or (pin_direction == direction) or (pin_direction == (-direction[0], -direction[1]))):
+                print("getting rook moves")
                 moves.append(Move((r, c), (dr, dc), self.board))
                 if self.board[dr][dc][0] == opponent: break
                 dr = dr + direction[0]
@@ -188,14 +331,35 @@ class GameState:
 
 
     def get_king_moves(self, r, c, moves) -> None:
-        opponent = 'b'
-        if not self.whiteToMove: opponent = 'w'
+        opponent = 'b' if self.whiteToMove else 'w'
         directions = ((-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1))
         for direction in directions:
             dr = r + direction[0]
             dc = c + direction[1]
-            if (0 <= dr <= 7) and (0 <= dc <= 7) and ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)):
-                moves.append(Move((r, c), (dr, dc), self.board))
+            if self.in_board(dr, dc):
+                if ((self.board[dr][dc] == '--') or (self.board[dr][dc][0] == opponent)):
+
+                    # Move king to the new square temporarily
+                    self.board[r][c] = '--'
+                    if self.whiteToMove:
+                        self.white_king_position = (dr, dc)
+                    else:
+                        self.black_king_position = (dr, dc)
+
+                    in_check, _, _ = self.get_pins_and_checks()
+
+                    self.board[r][c] = 'wK' if self.whiteToMove else 'bK'
+                    # If the king is not in check, the move is valid
+                    if not in_check:
+                        moves.append(Move((r, c), (dr, dc), self.board))
+                        print(f"king's move from {(r, c)} to {(dr, dc)}")
+
+                    # Move the king back to the original square
+                    if self.whiteToMove:
+                        self.white_king_position = (r, c)
+                    else:
+                        self.black_king_position = (r, c)
+
 
 
     def get_queen_moves(self, r, c, moves) -> None:
