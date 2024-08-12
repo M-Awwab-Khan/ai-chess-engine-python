@@ -7,6 +7,7 @@ import pygame as p
 import ChessEngine
 import sys
 from typing import List, Dict, Optional, Tuple
+from Move import Move
 
 BOARD_WIDTH = BOARD_HEIGHT = 512
 DIMENSION = 8
