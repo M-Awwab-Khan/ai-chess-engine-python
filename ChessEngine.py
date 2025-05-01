@@ -254,27 +254,35 @@ class GameState:
             # Extract piece color and type
             piece_color = piece[0]
             piece_type = piece[1]
-            # Determine if a piece can attack the king from a specific direction
-            if piece_type == 'R' and direction in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+            king_r, king_c = king_location
+            piece_r, piece_c = piece_location
+
+            # Check if the direction vector matches the piece type's movement capabilities
+            is_diagonal = direction in [(1, 1), (-1, -1), (1, -1), (-1, 1)]
+            is_straight = direction in [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+            if piece_type == 'R' and is_straight:
                 return True
-            if piece_type == 'B' and direction in [(1, 1), (-1, -1), (1, -1), (-1, 1)]:
+            if piece_type == 'B' and is_diagonal:
                 return True
-            if piece_type == 'Q':
+            if piece_type == 'Q' and (is_straight or is_diagonal):
                 return True
-            if piece_type == 'P':
-                # Determine attack direction based on pawn's color
-                if piece_color == 'w':
-                    # White pawns attack upwards diagonally
-                    attack_directions = [(-1, -1), (-1, 1)]
-                else:
-                    # Black pawns attack downwards diagonally
-                    attack_directions = [(1, -1), (1, 1)]
-                # Check if the direction from the king to the pawn matches a pawn attack direction
-                # Since direction is from king to pawn, we need to reverse it to get pawn to king direction
-                reversed_direction = (-direction[0], -direction[1])
-                return reversed_direction in attack_directions
-            if piece_type == 'K' and (abs(king_location[0] - piece_location[0]) == 1 and abs(king_location[1] - piece_location[1])) == 1:
-                return True
+            if piece_type == 'P' and is_diagonal:
+                # Check if the pawn is attacking towards the king along this diagonal
+                # Determine pawn's attack direction based on its color
+                if piece_color == 'w': # White pawn attacks towards smaller row numbers
+                    attack_dr = -1
+                else: # Black pawn attacks towards larger row numbers
+                    attack_dr = 1
+                # Check if the direction from pawn to king matches its attack direction
+                # direction[0] is dr from king to piece, so -direction[0] is dr from piece to king
+                # Also check the column direction matches the pawn's diagonal attack
+                pawn_attack_dc = piece_c - king_c # dc from king to piece
+                # Ensure the pawn is actually on a diagonal that could attack the king
+                return -direction[0] == attack_dr and direction[1] == pawn_attack_dc
+            
+            # Kings cannot pin
+            # Knights check separately and don't pin along lines
             return False
 
         pins, checks, in_check = [], [], False
@@ -453,7 +461,6 @@ class GameState:
             if self.pins[i][0] == r and self.pins[i][1] == c:
                 piece_pinned = True
                 pin_direction = (self.pins[i][2], self.pins[i][3])
-                self.pins.remove(self.pins[i])
                 break
         # bug: rows beyond the board
         if self.whiteToMove:
@@ -498,7 +505,6 @@ class GameState:
         for i in range(len(self.pins) - 1, -1, -1):
             if self.pins[i][0] == r and self.pins[i][1] == c:
                 piece_pinned = True
-                self.pins.remove(self.pins[i])
                 break
 
         opponent = 'b'
@@ -519,7 +525,6 @@ class GameState:
             if self.pins[i][0] == r and self.pins[i][1] == c:
                 piece_pinned = True
                 pin_direction = (self.pins[i][2], self.pins[i][3])
-                self.pins.remove(self.pins[i])
                 break
 
         opponent = 'b'
@@ -543,8 +548,6 @@ class GameState:
             if self.pins[i][0] == r and self.pins[i][1] == c:
                 piece_pinned = True
                 pin_direction = (self.pins[i][2], self.pins[i][3])
-                if self.board[r][c][1] != "Q":  # can't remove queen from pin on rook moves, only remove it on bishop moves
-                    self.pins.remove(self.pins[i])
                 break
 
         opponent = 'b'
