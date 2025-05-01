@@ -11,7 +11,8 @@ class Move:
                      "e": 4, "f": 5, "g": 6, "h": 7}
     cols_to_files: Dict[int, str] = {v: k for k, v in files_to_cols.items()}
 
-    def __init__(self, start_square: Tuple[int, int], end_square: Tuple[int, int], board: List[List[str]], enpassantPossible: bool = False):
+    def __init__(self, start_square: Tuple[int, int], end_square: Tuple[int, int], board: List[List[str]], 
+                 enpassantPossible: bool = False, is_castle_move: bool = False):
         self.start_row = start_square[0]
         self.start_col = start_square[1]
         self.end_row = end_square[0]
@@ -24,6 +25,7 @@ class Move:
                 self.piece_moved == "bP" and self.end_row == 7)
 
         self.is_enpassant_move = enpassantPossible
+        self.is_castle_move = is_castle_move
 
     def __eq__(self, other: "Move") -> bool:
         if isinstance(other, Move):
