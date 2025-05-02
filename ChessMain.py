@@ -12,7 +12,8 @@ from Move import Move
 BOARD_WIDTH = BOARD_HEIGHT = 512
 DIMENSION = 8
 SQUARE_SIZE = BOARD_HEIGHT // DIMENSION
-MAX_FPS = 15
+MAX_FPS = 30  # Increased from 15 to make animations smoother
+ANIMATION_SPEED = 8  # Frames per animation (higher = faster)
 IMAGES: Dict[str, p.Surface] = {}
 colors = [p.Color("white"), p.Color("gray")]
 
@@ -36,15 +37,44 @@ def drawBoard(screen: p.Surface) -> None:
     """
     screen.blit(p.image.load("images/" + "chess_board" + ".png"), p.Rect(0, 0, BOARD_WIDTH, BOARD_HEIGHT))
 
-def drawPieces(screen: p.Surface, board: List[List[str]]) -> None:
+def drawPieces(screen: p.Surface, board: List[List[str]], animated_piece=None) -> None:
     """
     Draw the pieces on the board using the current game_state.board
+    If a piece is being animated, skip drawing it at its original position
     """
     for row in range(DIMENSION):
         for column in range(DIMENSION):
             piece: str = board[row][column]
-            if piece != "--":
+            # Skip drawing the piece that's being animated
+            if piece != "--" and (animated_piece is None or (row, column) != (animated_piece["start_row"], animated_piece["start_col"])):
                 screen.blit(IMAGES[piece], p.Rect(column * SQUARE_SIZE, row * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE))
+
+def drawAnimatedPiece(screen: p.Surface, animated_piece) -> None:
+    """
+    Draw a piece that is currently being animated between two squares
+    """
+    if animated_piece is None:
+        return
+        
+    piece = animated_piece["piece"]
+    progress = animated_piece["progress"]  # 0.0 to 1.0
+    
+    # Calculate interpolated position
+    start_row, start_col = animated_piece["start_row"], animated_piece["start_col"]
+    end_row, end_col = animated_piece["end_row"], animated_piece["end_col"]
+    
+    # Convert board positions to pixel coordinates
+    start_x = start_col * SQUARE_SIZE
+    start_y = start_row * SQUARE_SIZE
+    end_x = end_col * SQUARE_SIZE
+    end_y = end_row * SQUARE_SIZE
+    
+    # Linear interpolation between start and end positions
+    current_x = start_x + (end_x - start_x) * progress
+    current_y = start_y + (end_y - start_y) * progress
+    
+    # Draw the moving piece
+    screen.blit(IMAGES[piece], p.Rect(current_x, current_y, SQUARE_SIZE, SQUARE_SIZE))
 
 def drawHighlightSquares(screen: p.Surface, game_state: ChessEngine.GameState, valid_moves: List[Move], square_selected: Tuple[int, int]) -> None:
     """
@@ -66,13 +96,18 @@ def drawHighlightSquares(screen: p.Surface, game_state: ChessEngine.GameState, v
                 if move.start_row == r and move.start_col == c:
                     screen.blit(highlight_surface, (move.end_col * SQUARE_SIZE, move.end_row * SQUARE_SIZE))
 
-def drawGameState(screen: p.Surface, game_state: ChessEngine.GameState, valid_moves: List[Move], square_selected: Tuple[int, int]):
+def drawGameState(screen: p.Surface, game_state: ChessEngine.GameState, valid_moves: List[Move], 
+                  square_selected: Tuple[int, int], animated_piece=None):
     """
     Responsible for all the graphics within current game state.
     """
     drawBoard(screen)  # draw squares on the board
     drawHighlightSquares(screen, game_state, valid_moves, square_selected)  # highlight squares
-    drawPieces(screen, game_state.board)  # draw pieces on top of those squares
+    drawPieces(screen, game_state.board, animated_piece)  # draw static pieces
+    
+    # Draw the animated piece on top if there is one
+    if animated_piece:
+        drawAnimatedPiece(screen, animated_piece)
 
 def drawEndGameScreen(screen: p.Surface, game_state: ChessEngine.GameState):
     """
@@ -173,6 +208,11 @@ def main() -> None:
     square_selected: Tuple[int, int] = tuple()
     player_clicks: List[Tuple[int, int]] = []
     game_over = False # Flag for game end state
+    already_printed_game_over = False # Flag to prevent repeated printing
+    
+    # Animation state
+    animated_piece = None
+    move_to_animate = None
 
     running: bool = True
     while running:
@@ -180,7 +220,7 @@ def main() -> None:
             if e.type == p.QUIT:
                 running = False # Allow quitting anytime
 
-            elif e.type == p.MOUSEBUTTONDOWN:
+            elif e.type == p.MOUSEBUTTONDOWN and animated_piece is None:  # Only handle clicks when not animating
                 location: Tuple[int, int] = p.mouse.get_pos()
                 
                 if game_over:
@@ -191,6 +231,7 @@ def main() -> None:
                         game_state.checkmate = False
                         game_state.stalemate = False
                         game_over = False
+                        already_printed_game_over = False
                         move_made = True # Recalculate moves
                         square_selected = tuple()
                         player_clicks = []
@@ -219,8 +260,17 @@ def main() -> None:
                                 move.start_col == valid_move.start_col and
                                 move.end_row == valid_move.end_row and 
                                 move.end_col == valid_move.end_col):
-                                game_state.make_move(valid_move)
-                                move_made = True
+                                
+                                # Set up animation for this move
+                                animated_piece = {
+                                    "piece": game_state.board[valid_move.start_row][valid_move.start_col],
+                                    "start_row": valid_move.start_row,
+                                    "start_col": valid_move.start_col,
+                                    "end_row": valid_move.end_row,
+                                    "end_col": valid_move.end_col,
+                                    "progress": 0.0
+                                }
+                                move_to_animate = valid_move
                                 move_found = True
                                 square_selected = tuple()
                                 player_clicks = []
@@ -229,7 +279,7 @@ def main() -> None:
                         if not move_found:
                             player_clicks = [square_selected] # Keep last click if move invalid
 
-            elif e.type == p.KEYDOWN:
+            elif e.type == p.KEYDOWN and animated_piece is None:  # Only handle keyboard when not animating
                 if e.key == p.K_z and not game_over: # Allow undo only if game not over
                     game_state.undo_move()
                     move_made = True
@@ -237,7 +287,19 @@ def main() -> None:
                     game_state.checkmate = False
                     game_state.stalemate = False
                     game_over = False 
+                    already_printed_game_over = False
 
+        # Handle animation
+        if animated_piece is not None:
+            animated_piece["progress"] += 1.0 / ANIMATION_SPEED
+            
+            # Check if animation is complete
+            if animated_piece["progress"] >= 1.0:
+                # Apply the move once animation is complete
+                game_state.make_move(move_to_animate)
+                animated_piece = None
+                move_to_animate = None
+                move_made = True  # Trigger move processing
 
         if move_made:
             valid_moves = game_state.get_valid_moves()
@@ -246,24 +308,32 @@ def main() -> None:
                  if game_state.in_check:
                      game_state.checkmate = True
                      game_over = True
-                     print("Checkmate!")
+                     if not already_printed_game_over:
+                         print("Checkmate!")
+                         already_printed_game_over = True
                  else:
                      game_state.stalemate = True
                      game_over = True
-                     print("Stalemate!")
+                     if not already_printed_game_over:
+                         print("Stalemate!")
+                         already_printed_game_over = True
             else: # Reset flags if game is not over
                  game_state.checkmate = False
                  game_state.stalemate = False
                  game_over = False
+                 already_printed_game_over = False
 
             move_made = False
 
-
-        drawGameState(screen, game_state, valid_moves, square_selected)
+        # Draw the game state
+        drawGameState(screen, game_state, valid_moves, square_selected, animated_piece)
 
         # Draw end game screen if game is over
         if game_over:
-            drawEndGameScreen(screen, game_state)
+            # Only call drawEndGameScreen when needed, not every frame
+            if not already_printed_game_over or p.time.get_ticks() % 30 == 0:  # Limit redraws
+                drawEndGameScreen(screen, game_state)
+                already_printed_game_over = True
 
         clock.tick(MAX_FPS)
         p.display.flip()
